@@ -47,6 +47,12 @@ w, err := syslog.Dial("tcp", "LOGHOST:514", syslog.LOG_INFO|syslog.LOG_DAEMON, "
 log.SetOutput(w)
 ```
 
+For a service on a machine that already runs rsyslog (for example, a
+systemd service logging to stdout), forward its logs from that machine
+instead of changing the service's code. See
+[`examples/rsyslog-forward-api.conf`](examples/rsyslog-forward-api.conf).
+It buffers to disk while the log host is unreachable.
+
 ## Viewing logs
 
 ```sh
