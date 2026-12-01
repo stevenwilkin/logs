@@ -24,7 +24,14 @@ func TestIsError(t *testing.T) {
 		{prefix + `time=2026-12-01T17:21:00.123Z level=INFO msg="escaped \" level=ERROR"`, false},
 		// A grouped attr named level is not the entry's level.
 		{prefix + `time=2026-12-01T17:21:00.123Z level=INFO req.level=ERROR`, false},
-		// Not slog output.
+		// logrus TextFormatter.
+		{prefix + `time="2026-12-01T17:21:00Z" level=error msg="db down" error="dial tcp: refused"`, true},
+		{prefix + `time="2026-12-01T17:21:00Z" level=fatal msg="cannot start"`, true},
+		{prefix + `time="2026-12-01T17:21:00Z" level=panic msg=boom`, true},
+		{prefix + `time="2026-12-01T17:21:00Z" level=warning msg="slow query"`, false},
+		{prefix + `time="2026-12-01T17:21:00Z" level=info msg="saw level=error upstream"`, false},
+		{prefix + `time="2026-12-01T17:21:00Z" level=Error msg=mixed`, true},
+		// Not slog or logrus output.
 		{prefix + `panic: runtime error: ERROR`, false},
 	}
 	for _, tt := range tests {

@@ -66,9 +66,14 @@ Messages without a tag go to `/var/log/services/unknown.log`.
 
 ## Processing errors
 
-`cmd/errorscan` finds every ERROR-level entry (including `ERROR+n`) written
-by a `log/slog` `TextHandler` since it last ran, and passes each one to a
-handler. The handler in `cmd/errorscan/handler.go` is a placeholder that
+`cmd/errorscan` finds every error-level entry written since it last ran
+and passes each one to a handler. It understands two text formats, and
+compares levels case-insensitively:
+
+- `log/slog` `TextHandler`: `level=ERROR`, plus `ERROR+n` above it
+- logrus `TextFormatter`: `level=error`, plus `fatal` and `panic` above it
+
+ The handler in `cmd/errorscan/handler.go` is a placeholder that
 writes `[service] line` to stdout. Replace it with the real processing.
 
 ```sh

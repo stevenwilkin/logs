@@ -167,11 +167,21 @@ func scan(path string, start int64, final bool, service string, handle Handler) 
 	}
 }
 
-// isError reports whether line is a slog TextHandler entry at ERROR level
-// or above (slog writes levels above ERROR as "ERROR+n").
+// isError reports whether line is an entry at error level or above, from
+// either of the text formats services use:
+//
+//   - log/slog TextHandler: level=ERROR, and level=ERROR+n above it
+//   - logrus TextFormatter: level=error, and level=fatal / level=panic above it
+//
+// Levels are compared case-insensitively.
 func isError(line string) bool {
 	lvl, ok := level(line)
-	return ok && (lvl == "ERROR" || strings.HasPrefix(lvl, "ERROR+"))
+	if !ok {
+		return false
+	}
+	lvl = strings.ToLower(lvl)
+	return lvl == "error" || strings.HasPrefix(lvl, "error+") ||
+		lvl == "fatal" || lvl == "panic"
 }
 
 // level returns the value of the first top-level "level" key in line.
