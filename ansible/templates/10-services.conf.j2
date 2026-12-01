@@ -1,0 +1,43 @@
+# {{ ansible_managed }}
+#
+# Receive syslog messages from services over the network and write each
+# service's messages to its own file: {{ services_log_dir }}/<service>.log
+#
+# The service name is the syslog tag / APP-NAME the sender sets
+# (rsyslog's $programname). Each service runs as a single instance, so the
+# name alone identifies the source; the hostname is not part of the path.
+
+{% if not (rsyslog_has_imudp | bool) %}
+module(load="imudp")
+{% endif %}
+{% if not (rsyslog_has_imtcp | bool) %}
+module(load="imtcp")
+{% endif %}
+
+# secpath-replace turns "/" and ".." in the name into "_", so a sender
+# cannot write outside {{ services_log_dir }}.
+template(name="ServiceLogFile" type="string"
+         string="{{ services_log_dir }}/%programname:::secpath-replace%.log")
+
+ruleset(name="services") {
+    if $programname == "" then {
+        action(type="omfile"
+               file="{{ services_log_dir }}/unknown.log"
+               template="RSYSLOG_FileFormat"
+               fileCreateMode="0640")
+    } else {
+        action(type="omfile"
+               dynaFile="ServiceLogFile"
+               dynaFileCacheSize="100"
+               template="RSYSLOG_FileFormat"
+               fileCreateMode="0640")
+    }
+    # Keep network messages out of the host's own /var/log/syslog.
+    stop
+}
+
+# Bound to the "services" ruleset, so only network traffic lands here; the
+# host's local logs keep going through the default rules.
+{% set addr = ' address="' ~ syslog_listen_address ~ '"' if syslog_listen_address else '' %}
+input(type="imudp" port="{{ syslog_port }}"{{ addr }} ruleset="services")
+input(type="imtcp" port="{{ syslog_port }}"{{ addr }} ruleset="services")

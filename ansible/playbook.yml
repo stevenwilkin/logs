@@ -1,0 +1,89 @@
+---
+- name: Configure rsyslog to collect per-service logs
+  hosts: log_servers
+  become: true
+
+  vars:
+    syslog_port: 514
+    # Set to an IP to listen on one interface only; empty listens on all.
+    syslog_listen_address: ""
+    services_log_dir: /var/log/services
+    services_log_retention_days: 14
+    # Ubuntu's rsyslog drops privileges to the syslog user, so that user
+    # must own the directory it writes into.
+    rsyslog_file_owner: "{{ 'syslog' if ansible_facts['distribution'] == 'Ubuntu' else 'root' }}"
+
+  tasks:
+    - name: Install rsyslog and logrotate
+      ansible.builtin.package:
+        name:
+          - rsyslog
+          - logrotate
+        state: present
+
+    # Loading a module twice stops rsyslog from starting, so only load
+    # imudp/imtcp in our file when the main config does not already.
+    - name: Check whether rsyslog.conf already loads imudp
+      ansible.builtin.command: >-
+        grep -Eq '^[[:space:]]*(module\(load="imudp"|\$ModLoad[[:space:]]+imudp)'
+        /etc/rsyslog.conf
+      register: imudp_check
+      changed_when: false
+      failed_when: imudp_check.rc > 1
+
+    - name: Check whether rsyslog.conf already loads imtcp
+      ansible.builtin.command: >-
+        grep -Eq '^[[:space:]]*(module\(load="imtcp"|\$ModLoad[[:space:]]+imtcp)'
+        /etc/rsyslog.conf
+      register: imtcp_check
+      changed_when: false
+      failed_when: imtcp_check.rc > 1
+
+    - name: Create the per-service log directory
+      ansible.builtin.file:
+        path: "{{ services_log_dir }}"
+        state: directory
+        owner: "{{ rsyslog_file_owner }}"
+        group: adm
+        mode: "0755"
+
+    - name: Install the rsyslog services config
+      ansible.builtin.template:
+        src: templates/10-services.conf.j2
+        dest: /etc/rsyslog.d/10-services.conf
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        rsyslog_has_imudp: "{{ imudp_check.rc == 0 }}"
+        rsyslog_has_imtcp: "{{ imtcp_check.rc == 0 }}"
+      notify: Restart rsyslog
+
+    - name: Install the logrotate config
+      ansible.builtin.template:
+        src: templates/logrotate-services.j2
+        dest: /etc/logrotate.d/services
+        owner: root
+        group: root
+        mode: "0644"
+        validate: logrotate -d %s
+
+    - name: Enable and start rsyslog
+      ansible.builtin.service:
+        name: rsyslog
+        enabled: true
+        state: started
+
+  handlers:
+    # Validate the full config (main file plus all of rsyslog.d) before
+    # restarting, so a bad config fails the play instead of killing logging.
+    - name: Validate rsyslog config
+      ansible.builtin.command: rsyslogd -N1
+      changed_when: false
+      listen: Restart rsyslog
+
+    - name: Restart rsyslog service
+      ansible.builtin.service:
+        name: rsyslog
+        state: restarted
+      listen: Restart rsyslog

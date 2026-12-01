@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+{{ services_log_dir }}/*.log {
+    daily
+    rotate {{ services_log_retention_days }}
+    compress
+    delaycompress
+    missingok
+    notifempty
+    sharedscripts
+    postrotate
+        # Make rsyslog reopen its files after rotation.
+        systemctl kill -s HUP rsyslog.service >/dev/null 2>&1 || true
+    endscript
+}
