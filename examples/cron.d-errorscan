@@ -1,0 +1,11 @@
+# Example: install as /etc/cron.d/errorscan on the log host.
+#
+# Every 5 minutes, pass any new ERROR entries to errorscan's handler.
+# The handler's output and any errors are appended to
+# /var/log/errorscan.log. MAILTO="" turns off cron's own email.
+#
+# Runs as root because the log files are readable only by root/syslog and
+# the adm group. A user in the adm group also works if it can write the
+# state directory.
+MAILTO=""
+*/5 * * * * root /usr/local/bin/errorscan >> /var/log/errorscan.log 2>&1

@@ -63,3 +63,35 @@ zcat /var/log/services/api.log.*.gz  # rotated history
 ```
 
 Messages without a tag go to `/var/log/services/unknown.log`.
+
+## Processing errors
+
+`cmd/errorscan` finds every ERROR-level entry (including `ERROR+n`) written
+by a `log/slog` `TextHandler` since it last ran, and passes each one to a
+handler. The handler in `cmd/errorscan/handler.go` is a placeholder that
+writes `[service] line` to stdout. Replace it with the real processing.
+
+```sh
+GOOS=linux GOARCH=amd64 go build -o errorscan ./cmd/errorscan
+scp errorscan LOGHOST:/tmp/ && ssh LOGHOST sudo install /tmp/errorscan /usr/local/bin/
+ssh LOGHOST sudo errorscan -init   # once: skip entries already in the logs
+```
+
+Then install [`examples/cron.d-errorscan`](examples/cron.d-errorscan) as
+`/etc/cron.d/errorscan`.
+
+**How it avoids repeats:** `/var/lib/errorscan/state.json` records each log
+file's inode and the byte offset read up to, and each run starts from there.
+When logrotate replaces a file, the inode changes. errorscan then finishes
+reading the rotated `api.log.1` (left uncompressed by `delaycompress`) from
+the saved offset before reading the new file from the start. A line still
+being written (no trailing newline) is left for the next run. A lock file
+stops overlapping runs.
+
+**If the handler fails:** errorscan saves its place just before the failed
+entry and exits non-zero. The next run starts with that entry, so the
+handler sees every entry at least once. A crash after the handler succeeds
+but before the state is saved can make it see an entry twice.
+
+Flags: `-dir` (default `/var/log/services`), `-state` (default
+`/var/lib/errorscan/state.json`), `-init`.
