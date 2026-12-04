@@ -6,6 +6,9 @@
 # The service name is the syslog tag / APP-NAME the sender sets
 # (rsyslog's $programname). Each service runs as a single instance, so the
 # name alone identifies the source; the hostname is not part of the path.
+#
+# Only the services listed in allowed_services are accepted. Messages from
+# any other service, or with no tag at all, are dropped.
 
 {% if not (rsyslog_has_imudp | bool) %}
 module(load="imudp")
@@ -20,19 +23,15 @@ template(name="ServiceLogFile" type="string"
          string="{{ services_log_dir }}/%programname:::secpath-replace%.log")
 
 ruleset(name="services") {
-    if $programname == "" then {
-        action(type="omfile"
-               file="{{ services_log_dir }}/unknown.log"
-               template="RSYSLOG_FileFormat"
-               fileCreateMode="0640")
-    } else {
+    if $programname == [{{ allowed_services | map('to_json') | join(', ') }}] then {
         action(type="omfile"
                dynaFile="ServiceLogFile"
                dynaFileCacheSize="100"
                template="RSYSLOG_FileFormat"
                fileCreateMode="0640")
     }
-    # Keep network messages out of the host's own /var/log/syslog.
+    # Drop everything else, and keep network messages out of the host's own
+    # /var/log/syslog.
     stop
 }
 

@@ -1,2 +1,3 @@
 ansible/inventory.ini
+ansible/group_vars/log_servers.yml
 /errorscan

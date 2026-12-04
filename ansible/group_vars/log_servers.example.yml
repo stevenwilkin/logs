@@ -1,0 +1,8 @@
+---
+# Copy to log_servers.yml and list your services.
+#
+# Syslog tags of the services whose logs are accepted; everything else is
+# dropped. Names may contain only letters, digits, ".", "_" and "-".
+allowed_services:
+  - api
+  - worker

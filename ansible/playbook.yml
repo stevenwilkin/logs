@@ -9,11 +9,27 @@
     syslog_listen_address: ""
     services_log_dir: /var/log/services
     services_log_retention_days: 14
+    # allowed_services has no default here: play vars outrank group_vars,
+    # so a default would hide the list in group_vars/log_servers.yml.
+
     # Ubuntu's rsyslog drops privileges to the syslog user, so that user
     # must own the directory it writes into.
     rsyslog_file_owner: "{{ 'syslog' if ansible_facts['distribution'] == 'Ubuntu' else 'root' }}"
 
   tasks:
+    - name: Check the allowed services list
+      ansible.builtin.assert:
+        that:
+          - allowed_services is defined
+          - allowed_services is sequence and allowed_services is not string
+          - allowed_services | length > 0
+          - allowed_services | reject('match', '^[A-Za-z0-9._-]+$') | list | length == 0
+          - allowed_services | select('in', ['.', '..']) | list | length == 0
+        fail_msg: >-
+          Set allowed_services to a non-empty list of service names made of
+          letters, digits, ".", "_" and "-".
+        quiet: true
+
     - name: Install rsyslog and logrotate
       ansible.builtin.package:
         name:

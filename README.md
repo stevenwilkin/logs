@@ -10,6 +10,7 @@ Deployed with Ansible:
 ```sh
 cd ansible
 cp inventory.example.ini inventory.ini   # set your log host
+cp group_vars/log_servers.example.yml group_vars/log_servers.yml   # list your services
 ansible-playbook -i inventory.ini playbook.yml
 ```
 
@@ -19,7 +20,7 @@ checks the full rsyslog config with `rsyslogd -N1`, and restarts rsyslog only
 if the config changed. It only loads `imudp`/`imtcp` if `/etc/rsyslog.conf`
 doesn't already load them.
 
-Settings (override with `-e`, or in `group_vars/log_servers.yml`):
+Settings (set in `group_vars/log_servers.yml`, or override with `-e`):
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -27,6 +28,13 @@ Settings (override with `-e`, or in `group_vars/log_servers.yml`):
 | `syslog_listen_address` | `""` (all) | Listen on one interface only |
 | `services_log_dir` | `/var/log/services` | Where per-service files go |
 | `services_log_retention_days` | `14` | Days of rotated logs to keep |
+| `allowed_services` | none (required) | Services whose logs are accepted |
+
+Only services listed in `allowed_services` are accepted; messages from any
+other service, or with no tag, are dropped. The play fails if the list is
+missing or empty. Set it in `group_vars/log_servers.yml`, which git ignores, so your
+service list stays out of the repo. Start from
+[`group_vars/log_servers.example.yml`](ansible/group_vars/log_servers.example.yml).
 
 Services must be able to reach the port. Syslog has no authentication, so
 restrict it to your network with a firewall rule or `syslog_listen_address`.
@@ -34,7 +42,7 @@ restrict it to your network with a firewall rule or `syslog_listen_address`.
 ## Sending logs
 
 The file name comes from the syslog tag (APP-NAME), so give each service a
-distinct tag. To test from any machine:
+distinct tag and add it to `allowed_services`. To test from any machine:
 
 ```sh
 logger -n LOGHOST -P 514 -T -t api "hello from api"
@@ -62,7 +70,8 @@ less /var/log/services/api.log       # browse
 zcat /var/log/services/api.log.*.gz  # rotated history
 ```
 
-Messages without a tag go to `/var/log/services/unknown.log`.
+Messages from services not in `allowed_services`, or without a tag, are
+dropped.
 
 ## Processing errors
 
